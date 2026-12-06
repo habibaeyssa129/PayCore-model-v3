@@ -1,0 +1,33 @@
+=================================================================
+PROJECT CHANGELOG — PAYROLL MANAGEMENT SYSTEM
+Version: v2.1
+Focus: Report Getters, Annual Month Validation & Employee Archival
+=================================================================
+
+1. FinancialReport.java
+   - Restricted month range validation (1..12) to "Monthly" reports
+     so "Annual" reports with month = 0 initialize cleanly.
+   - Added getters for report metadata and totals:
+     getReportId(), getReportType(), getMonth(), getYear(),
+     getTotalGrossSalaries(), getTotalTaxes(),
+     getTotalDeductions(), and getTotalNetSalaries().
+   - Triggered total calculation during initialization and getter
+     access so values are always up to date.
+
+2. TaxSummary.java
+   - Computed totalGrossIncome and totalTaxPaid during initialization
+     and refreshed them inside getTotalGrossIncome() and
+     getTotalTaxPaid() so UI callers get accurate values without
+     needing to call generateReport() first.
+
+3. PayrollManager.java
+   - Changed findWorkRecord(employeeId, month, year) and
+     findPayroll(employeeId, month, year) from private to public.
+   - Updated removeEmployee(employeeId) to archive the employee's
+     details, work records, and payroll history before removing
+     them from active lists and triggering persistence sync.
+
+4. FileStorageManager.java
+   - Added archiveEmployee(...) to append removed employee data,
+     work records, and payroll summaries to archive_employees.txt.
+=================================================================
