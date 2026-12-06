@@ -36,3 +36,4 @@
 .table-row-cell { -fx-border-color: transparent transparent #F1F5F9 transparent; }
 .table-row-cell:selected { -fx-background-color: #EFF6FF; }
 .dialog-pane { -fx-background-color: #FFFFFF; }
+.content-card .label, .content-card .check-box { -fx-text-fill: #172554; }

@@ -42,7 +42,7 @@ public class PayrollManager {
         this.currentUser = null;
     }
 
-    // ---------------- Persistence (File System Database) ----------------
+    // ---------------- Persistence (PostgreSQL Database) ----------------
 
     public void enablePersistence(String directoryPath) {
         this.storage = new FileStorageManager(directoryPath);

@@ -1,385 +1,355 @@
 package org.example;
 
-import java.io.BufferedReader;
-import java.io.BufferedWriter;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardOpenOption;
-import java.time.LocalDateTime;
+import org.example.db.ArchiveDao;
+import org.example.db.DatabaseConfig;
+import org.example.db.DatabaseConnection;
+import org.example.db.DatabaseErrorReporter;
+import org.example.db.DatabaseUnavailableException;
+import org.example.db.DeductionDao;
+import org.example.db.DepartmentDao;
+import org.example.db.EmployeeDao;
+import org.example.db.PayrollDao;
+import org.example.db.PositionDao;
+import org.example.db.WorkRecordDao;
+
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
+/**
+ * The storage layer of the application: the only class that talks to the
+ * database.
+ *
+ * The public methods are the same as in the text-file version, so
+ * PayrollManager and every screen keep working without any change:
+ * hasExistingData(), loadAll(), saveAll() and archiveEmployee().
+ *
+ * The class name is kept on purpose. PayrollManager.enablePersistence()
+ * creates it by name, so renaming it would mean editing PayrollManager.
+ *
+ * The String that enablePersistence() passes in is no longer used. The
+ * connection settings come from src/main/resources/db.properties or the
+ * PAYCORE_DB_* environment variables; see DatabaseConfig.
+ */
 public class FileStorageManager {
-    private static final String DELIMITER = "|";
-    private static final String SPLIT_REGEX = "\\|";
-    private static final String DEDUCTION_SEP = ";";
-    private static final String DEDUCTION_FIELD_SEP = "~";
-    private static final String RECORD_SEP = ";";
-    private static final String RECORD_FIELD_SEP = "~";
 
-    private final Path storageDir;
-    private final Path departmentsFile;
-    private final Path positionsFile;
-    private final Path employeesFile;
-    private final Path workRecordsFile;
-    private final Path payrollsFile;
-    private final Path archiveEmployeesFile;
+    /**
+     * Password used only while an Employee is being rebuilt from a row.
+     * The real hash is set on the next line with setPasswordHash().
+     */
+    private static final String REBUILD_PASSWORD = "TempPass@1";
 
+    private final DatabaseConfig config;
+
+    /**
+     * Kept for compatibility with PayrollManager.enablePersistence(String).
+     * The directory path is ignored: the data now lives in PostgreSQL.
+     */
     public FileStorageManager(String directoryPath) {
-        if (directoryPath == null || directoryPath.isBlank()) {
-            throw new IllegalArgumentException("Storage directory path cannot be empty");
-        }
-        this.storageDir = Paths.get(directoryPath.trim());
-        this.departmentsFile = storageDir.resolve("departments.txt");
-        this.positionsFile = storageDir.resolve("positions.txt");
-        this.employeesFile = storageDir.resolve("employees.txt");
-        this.workRecordsFile = storageDir.resolve("work_records.txt");
-        this.payrollsFile = storageDir.resolve("payrolls.txt");
-        this.archiveEmployeesFile = storageDir.resolve("archive_employees.txt");
-        ensureDirectoryExists();
+        this(DatabaseConfig.load());
     }
 
-    private void ensureDirectoryExists() {
-        try {
-            if (!Files.exists(storageDir)) {
-                Files.createDirectories(storageDir);
-            }
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to create storage directory: " + storageDir, e);
-        }
+    public FileStorageManager(DatabaseConfig config) {
+        this.config = (config == null) ? DatabaseConfig.load() : config;
     }
 
+    public DatabaseConfig getConfig() {
+        return config;
+    }
+
+    // ---------------- Startup check ----------------
+
+    /**
+     * True when the database already holds data. This is the first call
+     * PayrollManager makes, so it is also where a missing server or a
+     * missing schema is reported to the user.
+     */
     public boolean hasExistingData() {
-        return Files.exists(departmentsFile)
-                || Files.exists(positionsFile)
-                || Files.exists(employeesFile)
-                || Files.exists(workRecordsFile)
-                || Files.exists(payrollsFile);
+        try (Connection connection = DatabaseConnection.open(config)) {
+            return countRows(connection) > 0;
+        } catch (DatabaseUnavailableException e) {
+            DatabaseErrorReporter.reportStartupFailure(e.getMessage());
+            throw e;
+        } catch (SQLException e) {
+            RuntimeException wrapped = databaseError("checking for existing data", e);
+            DatabaseErrorReporter.reportStartupFailure(wrapped.getMessage());
+            throw wrapped;
+        }
+    }
+
+    private int countRows(Connection connection) throws SQLException {
+        String sql = "SELECT (SELECT count(*) FROM departments)"
+                + " + (SELECT count(*) FROM positions)"
+                + " + (SELECT count(*) FROM employees)"
+                + " + (SELECT count(*) FROM work_records)"
+                + " + (SELECT count(*) FROM payrolls)";
+        try (Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery(sql)) {
+            return result.next() ? result.getInt(1) : 0;
+        }
     }
 
     // ---------------- Archive Removed Employee ----------------
 
+    /**
+     * Copies a removed employee and their history into the archive tables.
+     * PayrollManager calls this before it deletes the employee from memory.
+     */
     public void archiveEmployee(Employee employee, List<WorkRecord> empWorkRecords, List<Payroll> empPayrolls) {
         if (employee == null) {
             throw new IllegalArgumentException("Employee cannot be null");
         }
-        ensureDirectoryExists();
 
-        StringBuilder recordsEncoded = new StringBuilder();
+        List<WorkRecordDao.Row> records = new ArrayList<>();
         if (empWorkRecords != null) {
-            for (int i = 0; i < empWorkRecords.size(); i++) {
-                WorkRecord r = empWorkRecords.get(i);
-                if (i > 0) recordsEncoded.append(RECORD_SEP);
-                recordsEncoded.append(r.getRecordId())
-                        .append(RECORD_FIELD_SEP).append(r.getMonth())
-                        .append(RECORD_FIELD_SEP).append(r.getYear())
-                        .append(RECORD_FIELD_SEP).append(r.getHoursWorked());
+            for (WorkRecord record : empWorkRecords) {
+                records.add(new WorkRecordDao.Row(
+                        record.getRecordId(),
+                        record.getEmployeeId(),
+                        record.getMonth(),
+                        record.getYear(),
+                        record.getHoursWorked()));
             }
         }
 
-        StringBuilder payrollsEncoded = new StringBuilder();
+        List<PayrollDao.Row> payrolls = new ArrayList<>();
         if (empPayrolls != null) {
-            for (int i = 0; i < empPayrolls.size(); i++) {
-                Payroll p = empPayrolls.get(i);
-                if (i > 0) payrollsEncoded.append(RECORD_SEP);
-                payrollsEncoded.append(p.getPayrollId())
-                        .append(RECORD_FIELD_SEP).append(p.getMonth())
-                        .append(RECORD_FIELD_SEP).append(p.getYear())
-                        .append(RECORD_FIELD_SEP).append(p.getGrossSalary())
-                        .append(RECORD_FIELD_SEP).append(p.getTaxAmount())
-                        .append(RECORD_FIELD_SEP).append(p.getTotalDeductions())
-                        .append(RECORD_FIELD_SEP).append(p.getNetSalary());
+            for (Payroll payroll : empPayrolls) {
+                payrolls.add(new PayrollDao.Row(
+                        payroll.getPayrollId(),
+                        payroll.getEmployee().getEmployeeId(),
+                        payroll.getWorkRecord().getRecordId(),
+                        payroll.getJobPosition().getPositionId(),
+                        payroll.getMonth(),
+                        payroll.getYear(),
+                        payroll.getGrossSalary(),
+                        payroll.getTaxAmount(),
+                        payroll.getTotalDeductions(),
+                        payroll.getNetSalary()));
             }
         }
 
-        String deptName = (employee.getDepartment() != null) ? employee.getDepartment().getDeptName() : "";
-        String posTitle = (employee.getAssignedPosition() != null) ? employee.getAssignedPosition().getTitle() : "";
+        ArchiveDao.EmployeeSnapshot snapshot = new ArchiveDao.EmployeeSnapshot(
+                employee.getEmployeeId(),
+                employee.getUsername(),
+                employee.getName(),
+                employee.getRole(),
+                employee.getAge(),
+                employee.getDepartment() == null ? null : employee.getDepartment().getDeptName(),
+                employee.getAssignedPosition() == null ? null : employee.getAssignedPosition().getTitle(),
+                records,
+                payrolls);
 
-        String archiveLine = LocalDateTime.now() + DELIMITER
-                + employee.getEmployeeId() + DELIMITER
-                + sanitize(employee.getUsername()) + DELIMITER
-                + sanitize(employee.getName()) + DELIMITER
-                + sanitize(employee.getRole()) + DELIMITER
-                + employee.getAge() + DELIMITER
-                + sanitizeSubField(deptName) + DELIMITER
-                + sanitizeSubField(posTitle) + DELIMITER
-                + recordsEncoded + DELIMITER
-                + payrollsEncoded;
-
-        try (BufferedWriter writer = Files.newBufferedWriter(
-                archiveEmployeesFile,
-                StandardCharsets.UTF_8,
-                StandardOpenOption.CREATE,
-                StandardOpenOption.APPEND)) {
-            writer.write(archiveLine);
-            writer.newLine();
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to write archive file: " + archiveEmployeesFile, e);
+        try (Connection connection = DatabaseConnection.open(config)) {
+            new ArchiveDao(connection).insert(snapshot);
+        } catch (SQLException e) {
+            throw databaseError("archiving employee " + employee.getEmployeeId(), e);
         }
     }
 
     // ---------------- Save All ----------------
 
+    /**
+     * Writes the whole in-memory model to the database in one transaction:
+     * delete the old rows, insert the current ones. If anything fails,
+     * nothing is changed, so the database is never half written.
+     */
     public void saveAll(PayrollManager manager) {
         if (manager == null) {
             throw new IllegalArgumentException("PayrollManager cannot be null");
         }
-        ensureDirectoryExists();
-        saveDepartments(manager.getAllDepartments());
-        savePositions(manager.getAllJobPositions());
-        saveEmployees(manager.getAllEmployees());
-        saveWorkRecords(manager.getAllWorkRecords());
-        savePayrolls(manager.getAllPayrolls());
-    }
+        try (Connection connection = DatabaseConnection.open(config)) {
+            boolean autoCommit = connection.getAutoCommit();
+            connection.setAutoCommit(false);
+            try {
+                // Delete children first, then the rows they point at.
+                new DeductionDao(connection).deleteAll();
+                new PayrollDao(connection).deleteAll();
+                new WorkRecordDao(connection).deleteAll();
+                new EmployeeDao(connection).deleteAll();
+                new PositionDao(connection).deleteAll();
+                new DepartmentDao(connection).deleteAll();
 
-    private void saveDepartments(List<Department> departments) {
-        List<String> lines = new ArrayList<>();
-        for (Department d : departments) {
-            lines.add(d.getDeptId() + DELIMITER + sanitize(d.getDeptName()));
-        }
-        writeLines(departmentsFile, lines);
-    }
-
-    private void savePositions(List<JobPosition> positions) {
-        List<String> lines = new ArrayList<>();
-        for (JobPosition p : positions) {
-            lines.add(p.getPositionId() + DELIMITER
-                    + sanitize(p.getTitle()) + DELIMITER
-                    + p.getHourlyRate() + DELIMITER
-                    + p.getAllowances());
-        }
-        writeLines(positionsFile, lines);
-    }
-
-    private void saveEmployees(List<Employee> employees) {
-        List<String> lines = new ArrayList<>();
-        for (Employee e : employees) {
-            lines.add(e.getEmployeeId() + DELIMITER
-                    + sanitize(e.getUsername()) + DELIMITER
-                    + sanitize(e.getPasswordHash()) + DELIMITER
-                    + sanitize(e.getRole()) + DELIMITER
-                    + e.isActive() + DELIMITER
-                    + sanitize(e.getName()) + DELIMITER
-                    + e.getAge() + DELIMITER
-                    + e.getDepartment().getDeptId() + DELIMITER
-                    + e.getAssignedPosition().getPositionId());
-        }
-        writeLines(employeesFile, lines);
-    }
-
-    private void saveWorkRecords(List<WorkRecord> records) {
-        List<String> lines = new ArrayList<>();
-        for (WorkRecord r : records) {
-            lines.add(r.getRecordId() + DELIMITER
-                    + r.getEmployeeId() + DELIMITER
-                    + r.getMonth() + DELIMITER
-                    + r.getYear() + DELIMITER
-                    + r.getHoursWorked());
-        }
-        writeLines(workRecordsFile, lines);
-    }
-
-    private void savePayrolls(List<Payroll> payrolls) {
-        List<String> lines = new ArrayList<>();
-        for (Payroll p : payrolls) {
-            StringBuilder deductionsEncoded = new StringBuilder();
-            List<Deduction> deductions = p.getDeductions();
-            for (int i = 0; i < deductions.size(); i++) {
-                Deduction d = deductions.get(i);
-                if (i > 0) {
-                    deductionsEncoded.append(DEDUCTION_SEP);
+                // Insert parents first, then the rows that point at them.
+                DepartmentDao departments = new DepartmentDao(connection);
+                for (Department department : manager.getAllDepartments()) {
+                    departments.insert(new DepartmentDao.Row(department.getDeptId(), department.getDeptName()));
                 }
-                deductionsEncoded.append(d.getDeductionId())
-                        .append(DEDUCTION_FIELD_SEP).append(sanitizeSubField(d.getType()))
-                        .append(DEDUCTION_FIELD_SEP).append(d.getAmount())
-                        .append(DEDUCTION_FIELD_SEP).append(sanitizeSubField(d.getDescription()));
-            }
 
-            lines.add(p.getPayrollId() + DELIMITER
-                    + p.getEmployee().getEmployeeId() + DELIMITER
-                    + p.getWorkRecord().getRecordId() + DELIMITER
-                    + p.getJobPosition().getPositionId() + DELIMITER
-                    + p.getMonth() + DELIMITER
-                    + p.getYear() + DELIMITER
-                    + p.getGrossSalary() + DELIMITER
-                    + p.getTaxAmount() + DELIMITER
-                    + p.getTotalDeductions() + DELIMITER
-                    + p.getNetSalary() + DELIMITER
-                    + deductionsEncoded);
+                PositionDao positions = new PositionDao(connection);
+                for (JobPosition position : manager.getAllJobPositions()) {
+                    positions.insert(new PositionDao.Row(
+                            position.getPositionId(),
+                            position.getTitle(),
+                            position.getHourlyRate(),
+                            position.getAllowances()));
+                }
+
+                EmployeeDao employees = new EmployeeDao(connection);
+                for (Employee employee : manager.getAllEmployees()) {
+                    employees.insert(new EmployeeDao.Row(
+                            employee.getEmployeeId(),
+                            employee.getUsername(),
+                            employee.getPasswordHash(),
+                            employee.getRole(),
+                            employee.isActive(),
+                            employee.getName(),
+                            employee.getAge(),
+                            employee.getDepartment().getDeptId(),
+                            employee.getAssignedPosition().getPositionId()));
+                }
+
+                WorkRecordDao workRecords = new WorkRecordDao(connection);
+                for (WorkRecord record : manager.getAllWorkRecords()) {
+                    workRecords.insert(new WorkRecordDao.Row(
+                            record.getRecordId(),
+                            record.getEmployeeId(),
+                            record.getMonth(),
+                            record.getYear(),
+                            record.getHoursWorked()));
+                }
+
+                PayrollDao payrolls = new PayrollDao(connection);
+                DeductionDao deductions = new DeductionDao(connection);
+                for (Payroll payroll : manager.getAllPayrolls()) {
+                    payrolls.insert(new PayrollDao.Row(
+                            payroll.getPayrollId(),
+                            payroll.getEmployee().getEmployeeId(),
+                            payroll.getWorkRecord().getRecordId(),
+                            payroll.getJobPosition().getPositionId(),
+                            payroll.getMonth(),
+                            payroll.getYear(),
+                            payroll.getGrossSalary(),
+                            payroll.getTaxAmount(),
+                            payroll.getTotalDeductions(),
+                            payroll.getNetSalary()));
+                    for (Deduction deduction : payroll.getDeductions()) {
+                        deductions.insert(new DeductionDao.Row(
+                                deduction.getDeductionId(),
+                                payroll.getPayrollId(),
+                                deduction.getType(),
+                                deduction.getAmount(),
+                                deduction.getDescription()));
+                    }
+                }
+
+                connection.commit();
+            } catch (SQLException e) {
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackFailed) {
+                    // Nothing more to do: the original error is the useful one.
+                }
+                throw e;
+            } finally {
+                connection.setAutoCommit(autoCommit);
+            }
+        } catch (SQLException e) {
+            throw databaseError("saving the data", e);
         }
-        writeLines(payrollsFile, lines);
     }
 
     // ---------------- Load All ----------------
 
+    /**
+     * Rebuilds the in-memory model from the database. The order matters:
+     * departments and positions before employees, employees before work
+     * records, work records before payrolls.
+     */
     public void loadAll(PayrollManager manager) {
         if (manager == null) {
             throw new IllegalArgumentException("PayrollManager cannot be null");
         }
-        loadDepartments(manager);
-        loadPositions(manager);
-        loadEmployees(manager);
-        loadWorkRecords(manager);
-        loadPayrolls(manager);
-    }
+        try (Connection connection = DatabaseConnection.open(config)) {
 
-    private void loadDepartments(PayrollManager manager) {
-        for (String line : readLines(departmentsFile)) {
-            String[] parts = line.split(SPLIT_REGEX, -1);
-            if (parts.length < 2) continue;
-            int deptId = Integer.parseInt(parts[0].trim());
-            String deptName = parts[1].trim();
-            manager.restoreDepartment(new Department(deptId, deptName));
-        }
-    }
-
-    private void loadPositions(PayrollManager manager) {
-        for (String line : readLines(positionsFile)) {
-            String[] parts = line.split(SPLIT_REGEX, -1);
-            if (parts.length < 4) continue;
-            int positionId = Integer.parseInt(parts[0].trim());
-            String title = parts[1].trim();
-            double hourlyRate = Double.parseDouble(parts[2].trim());
-            double allowances = Double.parseDouble(parts[3].trim());
-            manager.restoreJobPosition(new JobPosition(positionId, title, hourlyRate, allowances));
-        }
-    }
-
-    private void loadEmployees(PayrollManager manager) {
-        for (String line : readLines(employeesFile)) {
-            String[] parts = line.split(SPLIT_REGEX, -1);
-            if (parts.length < 9) continue;
-            int employeeId = Integer.parseInt(parts[0].trim());
-            String username = parts[1].trim();
-            String passwordHash = parts[2].trim();
-            String role = parts[3].trim();
-            boolean isActive = Boolean.parseBoolean(parts[4].trim());
-            String name = parts[5].trim();
-            int age = Integer.parseInt(parts[6].trim());
-            int deptId = Integer.parseInt(parts[7].trim());
-            int positionId = Integer.parseInt(parts[8].trim());
-
-            Department dept = manager.findDepartment(deptId);
-            JobPosition pos = manager.findJobPosition(positionId);
-            if (dept == null || pos == null) {
-                throw new IllegalStateException("Corrupted employee record (missing department or position) for ID: " + employeeId);
+            for (DepartmentDao.Row row : new DepartmentDao(connection).findAll()) {
+                manager.restoreDepartment(new Department(row.id(), row.name()));
             }
 
-            Employee emp = new Employee(username, "TempPass@1", role, isActive, employeeId, name, dept, age, pos);
-            emp.setPasswordHash(passwordHash);
-            manager.restoreEmployee(emp);
-        }
-    }
-
-    private void loadWorkRecords(PayrollManager manager) {
-        for (String line : readLines(workRecordsFile)) {
-            String[] parts = line.split(SPLIT_REGEX, -1);
-            if (parts.length < 5) continue;
-            int recordId = Integer.parseInt(parts[0].trim());
-            int employeeId = Integer.parseInt(parts[1].trim());
-            int month = Integer.parseInt(parts[2].trim());
-            int year = Integer.parseInt(parts[3].trim());
-            double hoursWorked = Double.parseDouble(parts[4].trim());
-
-            WorkRecord record = new WorkRecord(recordId, employeeId, month, year, hoursWorked);
-            manager.restoreWorkRecord(employeeId, record);
-        }
-    }
-
-    private void loadPayrolls(PayrollManager manager) {
-        int maxPayrollId = 0;
-        for (String line : readLines(payrollsFile)) {
-            String[] parts = line.split(SPLIT_REGEX, -1);
-            if (parts.length < 10) continue;
-
-            int payrollId = Integer.parseInt(parts[0].trim());
-            int employeeId = Integer.parseInt(parts[1].trim());
-            int recordId = Integer.parseInt(parts[2].trim());
-            int positionId = Integer.parseInt(parts[3].trim());
-            double grossSalary = Double.parseDouble(parts[6].trim());
-            double taxAmount = Double.parseDouble(parts[7].trim());
-            double totalDeductions = Double.parseDouble(parts[8].trim());
-            double netSalary = Double.parseDouble(parts[9].trim());
-
-            Employee emp = manager.findEmployee(employeeId);
-            WorkRecord record = manager.findWorkRecordById(recordId);
-            JobPosition jp = manager.findJobPosition(positionId);
-            if (emp == null || record == null || jp == null) {
-                throw new IllegalStateException("Corrupted payroll record (missing reference) for Payroll ID: " + payrollId);
+            for (PositionDao.Row row : new PositionDao(connection).findAll()) {
+                manager.restoreJobPosition(new JobPosition(
+                        row.id(), row.title(), row.hourlyRate(), row.allowances()));
             }
 
-            List<Deduction> deductions = new ArrayList<>();
-            if (parts.length >= 11 && !parts[10].isBlank()) {
-                String[] rawDeductions = parts[10].split(DEDUCTION_SEP);
-                for (String raw : rawDeductions) {
-                    if (raw.isBlank()) continue;
-                    String[] dParts = raw.split(DEDUCTION_FIELD_SEP, -1);
-                    if (dParts.length < 4) continue;
-                    int deductionId = Integer.parseInt(dParts[0].trim());
-                    String type = dParts[1].trim();
-                    double amount = Double.parseDouble(dParts[2].trim());
-                    String description = dParts[3].trim();
-                    deductions.add(new Deduction(deductionId, type, amount, description));
+            for (EmployeeDao.Row row : new EmployeeDao(connection).findAll()) {
+                Department department = manager.findDepartment(row.departmentId());
+                JobPosition position = manager.findJobPosition(row.positionId());
+                if (department == null || position == null) {
+                    throw new IllegalStateException(
+                            "Employee " + row.id() + " points to a department or position that no longer exists");
+                }
+                Employee employee = new Employee(
+                        row.username(), REBUILD_PASSWORD, row.role(), row.active(),
+                        row.id(), row.name(), department, row.age(), position);
+                employee.setPasswordHash(row.passwordHash());
+                manager.restoreEmployee(employee);
+            }
+
+            for (WorkRecordDao.Row row : new WorkRecordDao(connection).findAll()) {
+                WorkRecord record = new WorkRecord(
+                        row.id(), row.employeeId(), row.month(), row.year(), row.hoursWorked());
+                manager.restoreWorkRecord(row.employeeId(), record);
+            }
+
+            Map<Integer, List<Deduction>> deductionsByPayroll = new HashMap<>();
+            for (DeductionDao.Row row : new DeductionDao(connection).findAll()) {
+                deductionsByPayroll
+                        .computeIfAbsent(row.payrollId(), key -> new ArrayList<>())
+                        .add(new Deduction(row.id(), row.type(), row.amount(), row.description()));
+            }
+
+            int maxPayrollId = 0;
+            for (PayrollDao.Row row : new PayrollDao(connection).findAll()) {
+                Employee employee = manager.findEmployee(row.employeeId());
+                WorkRecord record = manager.findWorkRecordById(row.workRecordId());
+                JobPosition position = manager.findJobPosition(row.positionId());
+                if (employee == null || record == null || position == null) {
+                    throw new IllegalStateException(
+                            "Payroll " + row.id() + " points to an employee, work record or position that no longer exists");
+                }
+                Payroll payroll = new Payroll(
+                        row.id(), employee, record,
+                        manager.getTaxCalculator(), manager.getBonus(), position,
+                        row.gross(), row.tax(), row.totalDeductions(), row.net(),
+                        deductionsByPayroll.getOrDefault(row.id(), new ArrayList<>()));
+                manager.restorePayroll(payroll);
+                if (row.id() > maxPayrollId) {
+                    maxPayrollId = row.id();
                 }
             }
 
-            Payroll payroll = new Payroll(
-                    payrollId, emp, record,
-                    manager.getTaxCalculator(), manager.getBonus(), jp,
-                    grossSalary, taxAmount, totalDeductions, netSalary, deductions
-            );
-            manager.restorePayroll(payroll);
-
-            if (payrollId > maxPayrollId) {
-                maxPayrollId = payrollId;
+            if (maxPayrollId >= manager.getNextPayrollId()) {
+                manager.setNextPayrollId(maxPayrollId + 1);
             }
-        }
-
-        if (maxPayrollId >= manager.getNextPayrollId()) {
-            manager.setNextPayrollId(maxPayrollId + 1);
-        }
-    }
-
-    // ---------------- Low-Level I/O Helpers ----------------
-
-    private void writeLines(Path file, List<String> lines) {
-        try (BufferedWriter writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
-            for (String line : lines) {
-                writer.write(line);
-                writer.newLine();
-            }
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to write storage file: " + file, e);
+        } catch (DatabaseUnavailableException e) {
+            DatabaseErrorReporter.reportStartupFailure(e.getMessage());
+            throw e;
+        } catch (SQLException e) {
+            RuntimeException wrapped = databaseError("loading the data", e);
+            DatabaseErrorReporter.reportStartupFailure(wrapped.getMessage());
+            throw wrapped;
         }
     }
 
-    private List<String> readLines(Path file) {
-        List<String> lines = new ArrayList<>();
-        if (!Files.exists(file)) {
-            return lines;
-        }
-        try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                if (!line.isBlank()) {
-                    lines.add(line);
-                }
-            }
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to read storage file: " + file, e);
-        }
-        return lines;
-    }
+    // ---------------- Error messages ----------------
 
-    private String sanitize(String value) {
-        if (value == null) return "";
-        return value.replace("|", "/").replace("\n", " ").replace("\r", " ").trim();
-    }
+    private RuntimeException databaseError(String action, SQLException e) {
+        StringBuilder message = new StringBuilder();
+        message.append("Database error while ").append(action).append(".\n\n")
+                .append(config.describe()).append("\n\n")
+                .append("Reason: ")
+                .append(e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
 
-    private String sanitizeSubField(String value) {
-        return sanitize(value).replace(";", ",").replace("~", "-");
+        // 42P01 = undefined_table: the schema was never run on this database.
+        if ("42P01".equals(e.getSQLState())) {
+            message.append("\n\nThe tables are missing. Run the schema once:\n")
+                    .append("  psql -U postgres -d payroll_db -f db/schema.sql");
+        }
+        return new RuntimeException(message.toString(), e);
     }
 }
