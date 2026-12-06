@@ -2,6 +2,9 @@
 
 A Java payroll management system with a JavaFX desktop interface. The interface uses the existing payroll classes and business rules in the project.
 
+
+The project is in the PayCore-model-v3/ folder. Run all commands from inside it.
+
 ## Features
 
 - Role-based sign-in for Manager and Employee accounts.
