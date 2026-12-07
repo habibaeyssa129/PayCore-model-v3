@@ -318,6 +318,12 @@ public class PayrollManager {
                         "Cannot remove job position assigned to employees: " + position.getTitle());
             }
         }
+        for (Payroll p : payrolls) {
+            if (p.getJobPosition() != null && p.getJobPosition().getPositionId() == positionId) {
+                throw new IllegalStateException(
+                        "Cannot remove job position used by payrolls: " + position.getTitle());
+            }
+        }
         jobPositions.remove(position);
         autoSave();
     }
@@ -443,6 +449,10 @@ public class PayrollManager {
         Employee e = findEmployee(employeeId);
         if (e == null) {
             throw new IllegalArgumentException("Employee not found: " + employeeId);
+        }
+        //to ignore remove the manager
+        if (currentUser != null && currentUser.getEmployeeId() == employeeId) {
+            throw new IllegalStateException("You cannot remove the account you are signed in with");
         }
 
         List<WorkRecord> empRecords = new ArrayList<>();
@@ -581,6 +591,9 @@ public class PayrollManager {
             payroll.addDeduction(d);
         }
         payroll.calculateNetSalary();
+        if (payroll.getNetSalary() < 0) {
+            throw new IllegalArgumentException("Deductions are larger than the gross salary");
+        }
         employee.addPayroll(payroll);
         payrolls.add(payroll);
         autoSave();

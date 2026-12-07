@@ -39,11 +39,7 @@ public class JobPosition {
         if (title == null || title.isBlank()) {
             throw new IllegalArgumentException("Title cannot be empty");
         }
-        String t = title.trim();
-        if (!t.equalsIgnoreCase("Manager") && !t.equalsIgnoreCase("Employee")) {
-            throw new IllegalArgumentException("Title must be Manager or Employee");
-        }
-        this.title = t;
+        this.title = title.trim();
     }
     public void setAllowances(double allowances) {
         if (!Double.isFinite(allowances) || allowances < 0) {

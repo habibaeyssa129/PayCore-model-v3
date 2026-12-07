@@ -13,6 +13,7 @@ public class Payroll {
     private double taxAmount;
     private double totalDeductions;
     private double netSalary;
+    private double bonusAmount;
     private int month;
     private int year;
     private TaxCalculator taxCalculator;
@@ -66,6 +67,7 @@ public class Payroll {
                    double taxAmount,
                    double totalDeductions,
                    double netSalary,
+                   double bonusAmount,
                    List<Deduction> savedDeductions) {
 
         if (payrollId <= 0) {
@@ -93,6 +95,7 @@ public class Payroll {
         this.taxAmount = taxAmount;
         this.totalDeductions = totalDeductions;
         this.netSalary = netSalary;
+        this.bonusAmount = bonusAmount;
         this.deductions = (savedDeductions != null) ? new ArrayList<>(savedDeductions) : new ArrayList<>();
     }
 
@@ -164,33 +167,18 @@ public class Payroll {
 
         sb.append("-----------------------------\n");
 
-        sb.append(String.format(
-                "Gross Salary : %.2f%n", grossSalary
-        ));
-
-        sb.append(String.format(
-                "Tax :: %.2f%n ", taxAmount
-        ));
+        sb.append(String.format("Gross Salary : %.2f%n", grossSalary));
+        sb.append(String.format("Tax : %.2f%n", taxAmount));
 
         for (Deduction d : deductions) {
-            System.out.println(" " + d.getType() + d.getAmount());
+            sb.append(String.format("%-15s: %.2f%n", d.getType(), d.getAmount()));
         }
 
-        sb.append(String.format(
-                "Total Deductions:%.2f%n ",
-                totalDeductions
-        ));
-
-        System.out.println("--------------------------");
-        sb.append(String.format(
-                "Net Salary : %.2f%n ", netSalary
-        ));
-
-        System.out.println("--------------------------");
+        sb.append(String.format("Total Deductions : %.2f%n", totalDeductions));
+        sb.append(String.format("Net Salary : %.2f%n", netSalary));
 
         return sb.toString();
     }
-
     public int getPayrollId() { return payrollId; }
     public Employee getEmployee() { return employee; }
     public WorkRecord getWorkRecord() { return workRecord; }
@@ -205,7 +193,7 @@ public class Payroll {
     }
 
     public double getBonusAmount() {
-        return bonus == null ? 0.0 : bonus.calculateAmountRate(workRecord.getHoursWorked(), jp.getHourlyRate());
+        return bonusAmount;
     }
     public double getGrossSalary() { return grossSalary; }
     public double getTaxAmount() { return taxAmount; }

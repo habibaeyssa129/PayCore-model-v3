@@ -18,17 +18,11 @@ public class Main {
         if (emptyDatabase) {
             System.out.println("No existing data found. Seeding initial database...");
 
-            // Departments the manager picks from when registering employees.
-            Department itDept = manager.createDepartment(101, "IT");
-            manager.createDepartment(102, "HR");
-
-            // Job positions the manager picks from when registering employees.
-            JobPosition managerPos = manager.createJobPosition(1, "Manager", 50.0, 1500.0);
-            manager.createJobPosition(2, "Employee", 25.0, 500.0);
-            manager.createJobPosition(3, "Employee", 35.0, 800.0);
-
             // Only the manager account is created here.
-            // The manager registers the employees from inside the application.
+            // Departments, job positions and employees are all added from inside the application.
+            Department itDept = new Department(101, "IT");
+            JobPosition managerPos = new JobPosition(1, "Manager", 50.0, 1500.0);
+
             manager.registerEmployee(
                     "admin_ali", "Admin@1234", "Manager", true,
                     1, "Ali Hassan", itDept, 45, managerPos

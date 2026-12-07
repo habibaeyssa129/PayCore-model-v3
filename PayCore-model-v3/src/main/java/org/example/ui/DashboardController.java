@@ -170,10 +170,10 @@ public class DashboardController {
 
     private void addPosition() {
         if(!requireManager(true))return;
-        TextField id=input("Position ID"),hour=input("Hourly rate"),allow=input("Allowances");ComboBox<String> title=new ComboBox<>(FXCollections.observableArrayList("Manager","Employee"));title.setPromptText("Select title");
+        TextField id=input("Position ID"),title=input("Job title"),hour=input("Hourly rate"),allow=input("Allowances");
         GridPane g=form();row(g,0,"Position ID",id);row(g,1,"Job title",title);row(g,2,"Base salary",new Label("EGP 5,000 (fixed)"));row(g,3,"Hourly rate",hour);row(g,4,"Allowances",allow);
         if(!confirmForm("Add job position",g))return;
-        try{manager.createJobPosition(Integer.parseInt(id.getText().trim()),title.getValue(),Double.parseDouble(hour.getText().trim()),Double.parseDouble(allow.getText().trim()));refresh("Job Positions");success("Job position added.");}catch(Exception ex){error(ex);}
+        try{manager.createJobPosition(Integer.parseInt(id.getText().trim()),title.getText(),Double.parseDouble(hour.getText().trim()),Double.parseDouble(allow.getText().trim()));refresh("Job Positions");success("Job position added.");}catch(Exception ex){error(ex);}
     }
 
     private void editPosition() {
@@ -217,7 +217,11 @@ public class DashboardController {
     }
 
     private void toggleStatus() {
-        if(!requireManager(true))return;Employee e=selected(Employee.class,"Select an employee account.");if(e==null)return;e.setActive(!e.isActive());runAction("Account status updated.",()->manager.updateEmployee(e),"Employees");
+        if(!requireManager(true))return;
+        Employee e=selected(Employee.class,"Select an employee account.")
+                ;if(e==null)return;
+        if(manager.getCurrentUser()!=null&&e.getEmployeeId()==manager.getCurrentUser().getEmployeeId()){error(new IllegalStateException("You cannot deactivate the account you are signed in with."));return;}
+        e.setActive(!e.isActive());runAction("Account status updated.",()->manager.updateEmployee(e),"Employees");
     }
 
     private void removeEmployee() {

@@ -19,7 +19,7 @@ public class PayrollDao {
 
     /** A single row of the payrolls table. */
     public record Row(int id, int employeeId, int workRecordId, int positionId, int month, int year,
-                      double gross, double tax, double totalDeductions, double net) {
+                      double gross, double tax, double totalDeductions, double net, double bonus) {
     }
 
     private final Connection connection;
@@ -34,7 +34,7 @@ public class PayrollDao {
     public List<Row> findAll() throws SQLException {
         List<Row> rows = new ArrayList<>();
         String sql = "SELECT id, employee_id, work_record_id, position_id, month, year, gross, tax, "
-                + "total_deductions, net FROM payrolls ORDER BY id";
+                + "total_deductions, net, bonus FROM payrolls ORDER BY id";
         try (Statement statement = connection.createStatement();
              ResultSet result = statement.executeQuery(sql)) {
             while (result.next()) {
@@ -48,7 +48,8 @@ public class PayrollDao {
                         result.getBigDecimal("gross").doubleValue(),
                         result.getBigDecimal("tax").doubleValue(),
                         result.getBigDecimal("total_deductions").doubleValue(),
-                        result.getBigDecimal("net").doubleValue()));
+                        result.getBigDecimal("net").doubleValue(),
+                        result.getBigDecimal("bonus").doubleValue()));
             }
         }
         return rows;
@@ -63,8 +64,8 @@ public class PayrollDao {
 
     public void insert(Row row) throws SQLException {
         String sql = "INSERT INTO payrolls "
-                + "(id, employee_id, work_record_id, position_id, month, year, gross, tax, total_deductions, net) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                + "(id, employee_id, work_record_id, position_id, month, year, gross, tax, total_deductions, net, bonus) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, row.id());
             statement.setInt(2, row.employeeId());
@@ -76,13 +77,14 @@ public class PayrollDao {
             statement.setBigDecimal(8, java.math.BigDecimal.valueOf(row.tax()));
             statement.setBigDecimal(9, java.math.BigDecimal.valueOf(row.totalDeductions()));
             statement.setBigDecimal(10, java.math.BigDecimal.valueOf(row.net()));
+            statement.setBigDecimal(11, java.math.BigDecimal.valueOf(row.bonus()));
             statement.executeUpdate();
         }
     }
 
     public void update(Row row) throws SQLException {
         String sql = "UPDATE payrolls SET employee_id = ?, work_record_id = ?, position_id = ?, month = ?, "
-                + "year = ?, gross = ?, tax = ?, total_deductions = ?, net = ? WHERE id = ?";
+                + "year = ?, gross = ?, tax = ?, total_deductions = ?, net = ?, bonus = ? WHERE id = ?";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, row.employeeId());
             statement.setInt(2, row.workRecordId());
@@ -93,7 +95,8 @@ public class PayrollDao {
             statement.setBigDecimal(7, java.math.BigDecimal.valueOf(row.tax()));
             statement.setBigDecimal(8, java.math.BigDecimal.valueOf(row.totalDeductions()));
             statement.setBigDecimal(9, java.math.BigDecimal.valueOf(row.net()));
-            statement.setInt(10, row.id());
+            statement.setBigDecimal(10, java.math.BigDecimal.valueOf(row.bonus()));
+            statement.setInt(11, row.id());
             statement.executeUpdate();
         }
     }

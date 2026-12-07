@@ -130,7 +130,8 @@ public class FileStorageManager {
                         payroll.getGrossSalary(),
                         payroll.getTaxAmount(),
                         payroll.getTotalDeductions(),
-                        payroll.getNetSalary()));
+                        payroll.getNetSalary(),
+                        payroll.getBonusAmount()));
             }
         }
 
@@ -238,7 +239,8 @@ public class FileStorageManager {
                             payroll.getGrossSalary(),
                             payroll.getTaxAmount(),
                             payroll.getTotalDeductions(),
-                            payroll.getNetSalary()));
+                            payroll.getNetSalary(),
+                            payroll.getBonusAmount()));
                     for (Deduction deduction : payroll.getDeductions()) {
                         deductions.insert(new DeductionDao.Row(
                                 deduction.getDeductionId(),
@@ -326,7 +328,7 @@ public class FileStorageManager {
                 Payroll payroll = new Payroll(
                         row.id(), employee, record,
                         manager.getTaxCalculator(), manager.getBonus(), position,
-                        row.gross(), row.tax(), row.totalDeductions(), row.net(),
+                        row.gross(), row.tax(), row.totalDeductions(), row.net(), row.bonus(),
                         deductionsByPayroll.getOrDefault(row.id(), new ArrayList<>()));
                 manager.restorePayroll(payroll);
                 if (row.id() > maxPayrollId) {
