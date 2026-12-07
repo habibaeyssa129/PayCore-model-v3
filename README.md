@@ -163,5 +163,6 @@ Run `db/schema.sql` again, then run `Main` once. The tables are recreated empty 
 | `FATAL: password authentication failed for user "postgres"` | The password in `db.properties` is not your PostgreSQL password. | Fix `db.password`, or set `PAYCORE_DB_PASSWORD`. |
 | `Connection to localhost:5432 refused` | PostgreSQL is not running, or it listens on another port. | Start the PostgreSQL service, or fix the port in `db.url`. |
 | `relation "employees" does not exist` | The tables were never created, or you ran `schema.sql` against a different database. | Run step 2 of Database setup against `payroll_db`. |
+| `column "bonus" does not exist` | The database was created with an older copy of `db/schema.sql`, or `schema.sql` was run from a different copy of the project. | Run `db/schema.sql` from this project's `db` folder again, then run `Main` once. |
 | The login screen opens but `admin_ali` is rejected | The sample data was never created. | Run `mvn exec:java -Dexec.mainClass=org.example.Main`. |
 | `WARNING: Loading FXML document with JavaFX API of version 27 by JavaFX runtime of version 21.0.5` | Harmless version note from JavaFX. The application works normally. | Nothing to do. |
