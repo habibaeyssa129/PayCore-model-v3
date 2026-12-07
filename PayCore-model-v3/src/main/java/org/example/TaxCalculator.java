@@ -14,10 +14,8 @@ public class TaxCalculator {
         }
         if (titleJob.equalsIgnoreCase("Manager")) {
             this.taxRate = 0.05;
-        } else if (titleJob.equalsIgnoreCase("Employee")) {
-            this.taxRate = 0.1;
         } else {
-            throw new IllegalArgumentException("Unsupported job title");
+            this.taxRate = 0.1;
         }
     }
 
