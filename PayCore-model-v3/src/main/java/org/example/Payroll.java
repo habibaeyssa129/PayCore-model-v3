@@ -110,17 +110,18 @@ public class Payroll {
 
     public double calculateGrossSalary() {
 
-        double salary = jp.getBaseSalary()
-                + (workRecord.getHoursWorked()
-                * jp.getHourlyRate())
-                + jp.getAllowances();
-
+        bonusAmount = 0.0;
         if (bonus != null) {
-            salary += bonus.calculateAmountRate(
+            bonusAmount = bonus.calculateAmountRate(
                     workRecord.getHoursWorked(),
                     jp.getHourlyRate()
             );
         }
+
+        double salary = jp.getBaseSalary()
+                + (workRecord.getHoursWorked() * jp.getHourlyRate())
+                + jp.getAllowances()
+                + bonusAmount;
 
         grossSalary = salary;
         return grossSalary;
