@@ -1,5 +1,35 @@
 =================================================================
 PROJECT CHANGELOG — PAYROLL MANAGEMENT SYSTEM
+Version: v3.0
+Focus: PostgreSQL persistence and the Archive screen
+=================================================================
+
+1. Storage moved from text files to PostgreSQL
+   - The data/*.txt files are no longer used. Departments, positions,
+     employees, work records and payrolls are stored in the payroll_db
+     database.
+   - db/schema.sql creates all nine tables and is safe to run again.
+   - src/main/resources/db.properties holds the connection settings.
+   - New package org.example.db: DatabaseConfig, DatabaseConnection,
+     DatabaseErrorReporter and one DAO class per table.
+   - If the database cannot be reached, the application shows a message
+     with the URL it tried and the reason, instead of failing silently.
+
+2. Removed employees are archived in the database
+   - They are copied to the archived_employees, archived_work_records
+     and archived_payrolls tables before their live rows are deleted.
+     This replaces the archive_employees.txt file described in v2.1,
+     item 4.
+
+3. New Archive screen (manager only)
+   - Lists every removed employee together with their work records and
+     payrolls. Read only: nothing in the application changes the archive.
+
+4. Passwords
+   - Stored as SHA-256 hashes, never as plain text.
+
+=================================================================
+PROJECT CHANGELOG — PAYROLL MANAGEMENT SYSTEM
 Version: v2.1
 Focus: Report Getters, Annual Month Validation & Employee Archival
 =================================================================
@@ -25,9 +55,10 @@ Focus: Report Getters, Annual Month Validation & Employee Archival
      findPayroll(employeeId, month, year) from private to public.
    - Updated removeEmployee(employeeId) to archive the employee's
      details, work records, and payroll history before removing
-     them from active lists and triggering persistence sync.
+     them from active lists.
 
 4. FileStorageManager.java
-   - Added archiveEmployee(...) to append removed employee data,
-     work records, and payroll summaries to archive_employees.txt.
+   - Added archiveEmployee(...) to record removed employee data,
+     work records, and payroll summaries. In v3.0 this writes to the
+     archived_* tables instead of archive_employees.txt.
 =================================================================
