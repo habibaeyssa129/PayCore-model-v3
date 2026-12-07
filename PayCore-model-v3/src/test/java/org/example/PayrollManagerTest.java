@@ -12,14 +12,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Tests for the payroll rules that the project relies on.
+ * Tests for the payroll rules the project relies on.
  * No database is needed: PayrollManager only saves when a FileStorageManager
- * is attached, so these run on their own with `mvn test`.
+ * is attached, so these run on their own.
  */
 class PayrollManagerTest {
 
     private PayrollManager manager;
-    private Employee boss;
     private Employee sara;
 
     @BeforeEach
@@ -30,7 +29,7 @@ class PayrollManagerTest {
         JobPosition managerPosition = new JobPosition(1, "Manager", 40, 500);
         JobPosition hrPosition = new JobPosition(2, "HR", 30, 500);
 
-        boss = manager.registerEmployee("admin_ali", "Admin@1234", "Manager", true,
+        manager.registerEmployee("admin_ali", "Admin@1234", "Manager", true,
                 1, "Ali Hassan", it, 30, managerPosition);
         sara = manager.registerEmployee("sara", "Sara@1234", "Employee", true,
                 2, "Sara Ahmed", it, 25, hrPosition);
@@ -93,10 +92,26 @@ class PayrollManagerTest {
     }
 
     @Test
-    @DisplayName("A job position that employees hold cannot be removed")
-    void cannotRemoveAJobPositionInUse() {
+    @DisplayName("A job position used by an old payroll cannot be removed after a promotion")
+    void cannotRemoveAJobPositionUsedByAnOldPayroll() {
+        manager.addWorkRecord(2, new WorkRecord(1001, 2, 11, 2026, 220));
+        Payroll payroll = manager.processPayroll(2, 11, 2026);
+        assertEquals(2, payroll.getJobPosition().getPositionId());
+
+        sara.promoteTo(new JobPosition(3, "Finance", 35, 500));
+
         assertThrows(IllegalStateException.class, () -> manager.removeJobPosition(2));
         assertEquals(2, manager.getAllJobPositions().size(), "the position must still exist");
+    }
+
+    @Test
+    @DisplayName("An inactive employee cannot be paid")
+    void inactiveEmployeeCannotBePaid() {
+        manager.registerEmployee("off", "Off@1234", "Employee", false, 3, "Off",
+                sara.getDepartment(), 25, manager.findJobPosition(2));
+        manager.addWorkRecord(3, new WorkRecord(2001, 3, 11, 2026, 200));
+
+        assertThrows(IllegalStateException.class, () -> manager.processPayroll(3, 11, 2026));
     }
 
     @Test

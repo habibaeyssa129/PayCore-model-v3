@@ -52,10 +52,10 @@ public class Employee extends User {
     public int getAge() { return age; }
     public JobPosition getAssignedPosition() { return assignedPosition; }
     public List<WorkRecord> getWorkHistory() {
-        return workHistory;
+        return new ArrayList<>(workHistory);
     }
     public List<Payroll> getPayrollHistory() {
-        return payrollHistory;
+        return new ArrayList<>(payrollHistory);
     }
     public void addPayroll(Payroll payroll) {
         if (payroll == null) {

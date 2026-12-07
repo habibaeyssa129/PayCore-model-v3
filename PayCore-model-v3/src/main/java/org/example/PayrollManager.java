@@ -382,6 +382,13 @@ public class PayrollManager {
             throw new IllegalArgumentException("Employee ID already exists: " + employeeId);
         }
 
+        // Build the employee first: if the constructor rejects the details,
+        // nothing has been added to the lists yet.
+        Employee newEmployee = new Employee(
+                username, plainPassword, role, isActive,
+                employeeId, name, department, age, assignedPosition
+        );
+
         if (department != null && findDepartment(department.getDeptId()) == null) {
             departments.add(department);
         }
@@ -389,14 +396,9 @@ public class PayrollManager {
             jobPositions.add(assignedPosition);
         }
 
-        Employee newEmployee = new Employee(
-                username, plainPassword, role, isActive,
-                employeeId, name, department, age, assignedPosition
-        );
         employees.add(newEmployee);
         autoSave();
-        return newEmployee;
-    }
+        return newEmployee;}
 
     public void addEmployee(Employee employee) {
         if (employee == null) {
@@ -575,6 +577,10 @@ public class PayrollManager {
         Employee employee = findEmployee(employeeId);
         if (employee == null) {
             throw new IllegalArgumentException("Employee not found: " + employeeId);
+        }
+        if (!employee.isActive()) {
+            throw new IllegalStateException(
+                    "Employee account is inactive: " + employee.getName());
         }
         WorkRecord record = findWorkRecord(employeeId, month, year);
         if (record == null) {
