@@ -635,6 +635,7 @@ public class PayrollManager {
                 month,
                 year
         );
+        report.addArchivedEmployees(getArchivedEmployees());
 
         return report;
     }
@@ -651,6 +652,7 @@ public class PayrollManager {
                 0,
                 year
         );
+        report.addArchivedEmployees(getArchivedEmployees());
         return report;
     }
 

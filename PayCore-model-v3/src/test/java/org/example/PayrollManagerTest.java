@@ -131,4 +131,27 @@ class PayrollManagerTest {
 
         assertThrows(IllegalStateException.class, () -> manager.processPayroll(2, 11, 2026));
     }
+
+    @Test
+    @DisplayName("A removed employee's payroll still counts in the financial report")
+    void archivedPayrollStillCountsInTheReport() {
+        manager.addWorkRecord(2, new WorkRecord(1001, 2, 11, 2026, 220));
+        Payroll payroll = manager.processPayroll(2, 11, 2026);
+
+        ArchivedEmployee removed = new ArchivedEmployee(
+                1, 2, "sara", "Sara Ahmed", "Employee", 25, "IT", "HR", null,
+                new ArrayList<>(),
+                List.of(new ArchivedEmployee.ArchivedPayroll(
+                        payroll.getPayrollId(), 11, 2026,
+                        payroll.getGrossSalary(), payroll.getTaxAmount(),
+                        payroll.getTotalDeductions(), payroll.getNetSalary())));
+
+        FinancialReport report = manager.generateAnnualReport(2026);
+        double before = report.getTotalNetSalaries();
+
+        report.addArchivedEmployees(List.of(removed));
+
+        assertEquals(before + payroll.getNetSalary(), report.getTotalNetSalaries(), 0.001,
+                "the archived payroll must be added to the report total");
+    }
 }

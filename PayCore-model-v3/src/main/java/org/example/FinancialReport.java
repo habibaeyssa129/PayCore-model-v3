@@ -15,6 +15,7 @@ public class FinancialReport implements ReportGenerator {
     private double totalDeductions;
     private double totalNetSalaries;
     private List<Payroll> payrolls;
+    private List<ArchivedEmployee.ArchivedPayroll> archivedPayrolls = new ArrayList<>();
 
     public FinancialReport(List<Payroll> payrolls, int reportId,
                            String reportType, int month, int year) {
@@ -73,7 +74,37 @@ public class FinancialReport implements ReportGenerator {
             }
         }
 
+        // Payrolls kept for employees who were removed still count: the money
+        // was paid, so deleting the employee must not change an old report.
+        for (ArchivedEmployee.ArchivedPayroll payroll : archivedPayrolls) {
+            if (payroll.year() == year) {
+                if (reportType.equalsIgnoreCase("Annual")
+                        || payroll.month() == month) {
+                    totalGrossSalaries += payroll.gross();
+                    totalTaxes += payroll.tax();
+                    totalDeductions += payroll.totalDeductions();
+                    totalNetSalaries += payroll.net();
+                }
+            }
+        }
+
         return totalNetSalaries;
+    }
+
+    /**
+     * Adds the payrolls kept for removed employees, so a report generated after
+     * an employee was removed still counts the salaries that were paid to them.
+     */
+    public void addArchivedEmployees(List<ArchivedEmployee> archived) {
+        if (archived == null) {
+            return;
+        }
+        for (ArchivedEmployee employee : archived) {
+            if (employee.payrolls() != null) {
+                archivedPayrolls.addAll(employee.payrolls());
+            }
+        }
+        calculateTotalPayroll();
     }
 
     public String generateMonthlyReport() {
