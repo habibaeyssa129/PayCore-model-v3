@@ -1,9 +1,13 @@
 package org.example.db;
 
+import org.example.ArchivedEmployee;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -86,5 +90,76 @@ public class ArchiveDao {
         }
 
         return archiveId;
+    }
+
+    // ---------------- Read the archive (used by the Archive screen) ----------------
+
+    /** Every archived employee, most recent removal first, with their records. */
+    public List<ArchivedEmployee> findAll() throws SQLException {
+        List<ArchivedEmployee> employees = new ArrayList<>();
+        String sql = "SELECT id, employee_id, username, name, role, age, department_name, position_name, archived_at "
+                + "FROM archived_employees ORDER BY archived_at DESC, id DESC";
+        try (Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery(sql)) {
+            while (result.next()) {
+                long archiveId = result.getLong("id");
+                employees.add(new ArchivedEmployee(
+                        archiveId,
+                        result.getInt("employee_id"),
+                        result.getString("username"),
+                        result.getString("name"),
+                        result.getString("role"),
+                        result.getInt("age"),
+                        result.getString("department_name"),
+                        result.getString("position_name"),
+                        result.getTimestamp("archived_at").toLocalDateTime(),
+                        findWorkRecords(archiveId),
+                        findPayrolls(archiveId)));
+            }
+        }
+        return employees;
+    }
+
+    /** The work records kept for one archived employee. */
+    public List<ArchivedEmployee.ArchivedWorkRecord> findWorkRecords(long archiveId) throws SQLException {
+        List<ArchivedEmployee.ArchivedWorkRecord> records = new ArrayList<>();
+        String sql = "SELECT record_id, month, year, hours_worked FROM archived_work_records "
+                + "WHERE archive_id = ? ORDER BY year, month, record_id";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, archiveId);
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    records.add(new ArchivedEmployee.ArchivedWorkRecord(
+                            result.getInt("record_id"),
+                            result.getInt("month"),
+                            result.getInt("year"),
+                            result.getBigDecimal("hours_worked").doubleValue()));
+                }
+            }
+        }
+        return records;
+    }
+
+    /** The payrolls kept for one archived employee. */
+    public List<ArchivedEmployee.ArchivedPayroll> findPayrolls(long archiveId) throws SQLException {
+        List<ArchivedEmployee.ArchivedPayroll> payrolls = new ArrayList<>();
+        String sql = "SELECT payroll_id, month, year, gross, tax, total_deductions, net FROM archived_payrolls "
+                + "WHERE archive_id = ? ORDER BY year, month, payroll_id";
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, archiveId);
+            try (ResultSet result = statement.executeQuery()) {
+                while (result.next()) {
+                    payrolls.add(new ArchivedEmployee.ArchivedPayroll(
+                            result.getInt("payroll_id"),
+                            result.getInt("month"),
+                            result.getInt("year"),
+                            result.getBigDecimal("gross").doubleValue(),
+                            result.getBigDecimal("tax").doubleValue(),
+                            result.getBigDecimal("total_deductions").doubleValue(),
+                            result.getBigDecimal("net").doubleValue()));
+                }
+            }
+        }
+        return payrolls;
     }
 }

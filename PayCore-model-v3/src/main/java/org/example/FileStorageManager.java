@@ -152,6 +152,17 @@ public class FileStorageManager {
         }
     }
 
+    // ---------------- Read the archive ----------------
+
+    /** The archived employees, most recent removal first, with their records. Read only. */
+    public List<ArchivedEmployee> loadArchivedEmployees() {
+        try (Connection connection = DatabaseConnection.open(config)) {
+            return new ArchiveDao(connection).findAll();
+        } catch (SQLException e) {
+            throw databaseError("reading the archive", e);
+        }
+    }
+
     // ---------------- Save All ----------------
 
     /**

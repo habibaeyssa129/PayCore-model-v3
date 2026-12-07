@@ -73,6 +73,14 @@ public class PayrollManager {
         }
     }
 
+    /** Employees who were removed, with the records kept for them. Read only. */
+    public List<ArchivedEmployee> getArchivedEmployees() {
+        if (storage == null) {
+            return new ArrayList<>();
+        }
+        return storage.loadArchivedEmployees();
+    }
+
     private void autoSave() {
         if (storage != null && !isLoading) {
             storage.saveAll(this);

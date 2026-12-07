@@ -42,7 +42,7 @@ public class DashboardController {
     private void buildNavigation(boolean admin) {
         navBox.getChildren().clear();
         String[] routes = admin
-                ? new String[]{"Dashboard","Departments","Job Positions","Employees","Work Records","Payroll","Financial Reports","Tax Summary"}
+                ? new String[]{"Dashboard","Departments","Job Positions","Employees","Work Records","Payroll","Financial Reports","Tax Summary","Archive"}
                 : new String[]{"My Info","My Work Records","My Payslips"};
         for (String route : routes) {
             Button item = new Button("  " + route);
@@ -54,7 +54,7 @@ public class DashboardController {
     }
 
     private boolean managerOnly(String route) {
-        return List.of("Dashboard","Departments","Job Positions","Employees","Work Records","Payroll","Financial Reports","Tax Summary").contains(route);
+        return List.of("Dashboard","Departments","Job Positions","Employees","Work Records","Payroll","Financial Reports","Tax Summary","Archive").contains(route);
     }
 
     private boolean requireManager(boolean showMessage) {
@@ -84,6 +84,7 @@ public class DashboardController {
             case "Payroll" -> showPayroll();
             case "Financial Reports" -> showFinancialReports();
             case "Tax Summary" -> showTaxSummary();
+            case "Archive" -> showArchive();
             case "My Info" -> showEmployeeInfo();
             case "My Work Records" -> showMyWorkRecords();
             case "My Payslips" -> showMyPayslips();
@@ -269,6 +270,23 @@ public class DashboardController {
             else{int id=1;for(Payroll old:manager.getAllPayrolls())for(Deduction d:old.getDeductions())id=Math.max(id,d.getDeductionId()+1);Deduction d=new Deduction(id,type.getText(),Double.parseDouble(amount.getText().trim()),desc.getText());p=manager.processPayroll(e.getEmployeeId(),month.getValue(),y,List.of(d));}
             refresh("Payroll");success("Payroll processed and saved.");showPayslip(p);
         }catch(Exception ex){error(ex);}
+    }
+
+    private void showArchive() {
+        if(!requireManager(false))return;
+        List<ArchivedEmployee> archived=manager.getArchivedEmployees();
+        TableView<ArchivedEmployee> table=table("No employee has been removed yet.");
+        table.getColumns().addAll(col("EMPLOYEE ID",a->""+a.employeeId(),95),col("NAME",ArchivedEmployee::name,160),col("USERNAME",ArchivedEmployee::username,115),col("ROLE",ArchivedEmployee::role,85),col("DEPARTMENT",a->a.departmentName()==null?"-":a.departmentName(),115),col("POSITION",a->a.positionName()==null?"-":a.positionName(),100),col("ARCHIVED AT",a->a.archivedAt()==null?"-":a.archivedAt().toLocalDate()+" "+String.format("%02d:%02d",a.archivedAt().getHour(),a.archivedAt().getMinute()),150));
+        table.setItems(FXCollections.observableArrayList(archived));table.setPrefHeight(190);
+        TableView<ArchivedEmployee.ArchivedWorkRecord> records=table("Select an archived employee above.");
+        records.getColumns().addAll(col("RECORD ID",r->""+r.recordId(),100),col("MONTH",r->""+r.month(),75),col("YEAR",r->""+r.year(),75),col("HOURS",r->""+r.hoursWorked(),95));
+        records.setPrefHeight(130);
+        TableView<ArchivedEmployee.ArchivedPayroll> payrolls=table("Select an archived employee above.");
+        payrolls.getColumns().addAll(col("PAYROLL ID",p->""+p.payrollId(),95),col("MONTH",p->""+p.month(),70),col("YEAR",p->""+p.year(),70),col("GROSS",p->money(p.gross()),110),col("TAX",p->money(p.tax()),100),col("DEDUCTIONS",p->money(p.totalDeductions()),110),col("NET SALARY",p->money(p.net()),110));
+        payrolls.setPrefHeight(130);
+        table.getSelectionModel().selectedItemProperty().addListener((o,old,selected)->{records.setItems(FXCollections.observableArrayList(selected==null?List.of():selected.workRecords()));payrolls.setItems(FXCollections.observableArrayList(selected==null?List.of():selected.payrolls()));});
+        if(!archived.isEmpty())table.getSelectionModel().selectFirst();
+        setPage("Archive","Employees who were removed, with the records kept for them. Read only.",cardBox("Archived employees",table),cardBox("Archived work records",records),cardBox("Archived payrolls",payrolls));
     }
 
     private void showFinancialReports() {
