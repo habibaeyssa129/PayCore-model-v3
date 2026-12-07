@@ -1,4 +1,5 @@
 /data/
 /out/
+/target/
 *.class
-.idea/workspace.xml
+.idea/
