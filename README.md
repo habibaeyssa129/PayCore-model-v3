@@ -40,7 +40,7 @@ If your PostgreSQL password is not `postgres`, set it before running anything: s
 - Manager screens for departments, job positions, employees, work records, payroll, financial reports, tax summaries, and an archive of removed employees.
 - Employee screens for their own profile, work records, and payslips.
 - Payroll calculations and validation handled by the existing `PayrollManager`, `Payroll`, `Bonus`, and `TaxCalculator` classes.
-- PostgreSQL persistence through JDBC: every change is saved in the database, so the data survives a restart and can be shared by pointing every machine at the same server.
+- PostgreSQL persistence through JDBC: every change is saved in the database, so the data survives a restart. Run the application on one machine at a time: it keeps the payroll in memory and writes it back after every change, so two copies open at once would overwrite each other.
 
 ## Project layout
 
@@ -163,5 +163,6 @@ Run `db/schema.sql` again, then run `Main` once. The tables are recreated empty 
 | `FATAL: password authentication failed for user "postgres"` | The password in `db.properties` is not your PostgreSQL password. | Fix `db.password`, or set `PAYCORE_DB_PASSWORD`. |
 | `Connection to localhost:5432 refused` | PostgreSQL is not running, or it listens on another port. | Start the PostgreSQL service, or fix the port in `db.url`. |
 | `relation "employees" does not exist` | The tables were never created, or you ran `schema.sql` against a different database. | Run step 2 of Database setup against `payroll_db`. |
+| `column "bonus" does not exist` | The database was created with an older copy of `db/schema.sql`, or `schema.sql` was run from a different copy of the project. | Run `db/schema.sql` from this project's `db` folder again, then run `Main` once. |
 | The login screen opens but `admin_ali` is rejected | The sample data was never created. | Run `mvn exec:java -Dexec.mainClass=org.example.Main`. |
 | `WARNING: Loading FXML document with JavaFX API of version 27 by JavaFX runtime of version 21.0.5` | Harmless version note from JavaFX. The application works normally. | Nothing to do. |
