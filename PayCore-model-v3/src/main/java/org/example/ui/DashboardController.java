@@ -165,7 +165,8 @@ public class DashboardController {
         table.getColumns().addAll(col("ID",p->""+p.getPositionId(),75),col("JOB TITLE",JobPosition::getTitle,130),col("BASE SALARY",p->money(p.getBaseSalary()),130),col("HOURLY RATE",p->money(p.getHourlyRate()),125),col("ALLOWANCES",p->money(p.getAllowances()),125));
         table.setItems(FXCollections.observableArrayList(manager.getAllJobPositions()));
         Label note=new Label("Base salary is fixed at EGP 5,000 in JobPosition.");note.getStyleClass().add("muted-text");
-        setPage("Job Positions","Manage the supported Manager and Employee titles",actions,table,note);
+
+        setPage("Job Positions","Add job positions and manage their hourly rates",actions,table,note);
     }
 
     private void addPosition() {
