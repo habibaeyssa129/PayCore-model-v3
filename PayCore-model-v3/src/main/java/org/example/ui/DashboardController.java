@@ -664,6 +664,12 @@ public class DashboardController {
                 FinancialReport r = type.getValue().equals("Monthly")
                         ? manager.generateMonthlyReport(month.getValue(), y)
                         : manager.generateAnnualReport(y);
+                ReportGenerator report = r;
+                TextArea text = new TextArea(report.generateReport());
+                text.setEditable(false);
+                text.setWrapText(true);
+                text.setPrefRowCount(7);
+
                 result.getChildren().setAll(
                         reportLine("Report ID", "" + r.getReportId()),
                         reportLine("Report type", r.getReportType()),
@@ -672,7 +678,8 @@ public class DashboardController {
                         reportLine("Total gross salaries", money(r.getTotalGrossSalaries())),
                         reportLine("Total taxes", money(r.getTotalTaxes())),
                         reportLine("Total deductions", money(r.getTotalDeductions())),
-                        reportLine("Total net salaries", money(r.getTotalNetSalaries())));
+                        reportLine("Total net salaries", money(r.getTotalNetSalaries())),
+                        text);
             } catch (Exception ex) {
                 error(ex);
             }
@@ -700,11 +707,18 @@ public class DashboardController {
                 if (!requireManager(true)) return;
                 if (emp.getValue() == null) throw new IllegalArgumentException("Select an employee.");
                 TaxSummary s = manager.generateTaxSummary(emp.getValue().getEmployeeId(), Integer.parseInt(year.getText().trim()));
+                ReportGenerator report = s;
+                TextArea text = new TextArea(report.generateReport());
+                text.setEditable(false);
+                text.setWrapText(true);
+                text.setPrefRowCount(6);
+
                 result.getChildren().setAll(
                         reportLine("Employee name", s.getEmployee().getName()),
                         reportLine("Year", "" + s.getYear()),
                         reportLine("Total gross income", money(s.getTotalGrossIncome())),
-                        reportLine("Total tax paid", money(s.getTotalTaxPaid())));
+                        reportLine("Total tax paid", money(s.getTotalTaxPaid())),
+                        text);
             } catch (Exception ex) {
                 error(ex);
             }
@@ -734,8 +748,54 @@ public class DashboardController {
                 reportLine("Account status", e.isActive() ? "Active" : "Inactive"));
         info.getStyleClass().add("content-card");
         info.setPadding(new javafx.geometry.Insets(22));
+        HBox actions = new HBox(10, secondary("Change password",
+                a -> showChangePasswordDialog()));
+        info.getChildren().add(actions);
         setPage("My Info", "Your employee account details", info);
     }
+
+    private void showChangePasswordDialog() {
+        Employee e = manager.getCurrentUser();
+        if (e == null) { return; }
+
+        PasswordField currentPass = new PasswordField();
+        currentPass.setPromptText("Current password");
+        PasswordField newPass = new PasswordField();
+        newPass.setPromptText("New password (8+ chars, capital, digit, symbol)");
+        PasswordField confirmPass = new PasswordField();
+        confirmPass.setPromptText("Repeat the new password");
+
+        VBox box = new VBox(10, currentPass, newPass, confirmPass);
+        box.setPadding(new javafx.geometry.Insets(16));
+
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Change password");
+        dialog.setHeaderText("Enter your current password, then the new one");
+        dialog.getDialogPane().setContent(box);
+        dialog.getDialogPane().getButtonTypes()
+                .addAll(ButtonType.OK, ButtonType.CANCEL);
+        if (contentHost.getScene() != null) {
+            dialog.initOwner(contentHost.getScene().getWindow());
+        }
+
+        if (dialog.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
+            return;
+        }
+        try {
+            if (!e.verifyPassword(currentPass.getText())) {
+                throw new IllegalArgumentException("The current password is not correct.");
+            }
+            if (!newPass.getText().equals(confirmPass.getText())) {
+                throw new IllegalArgumentException("The two new passwords do not match.");
+            }
+            e.changePassword(newPass.getText());
+            manager.saveData();
+            success("Your password has been changed.");
+        } catch (Exception ex) {
+            error(ex);
+        }
+    }
+
 
     private void showMyWorkRecords() {
         Employee e = manager.getCurrentUser();
