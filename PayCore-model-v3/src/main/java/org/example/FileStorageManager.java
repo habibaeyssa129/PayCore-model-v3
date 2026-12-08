@@ -21,35 +21,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * The storage layer of the application: the only class that talks to the
- * database.
- *
- * The public methods are the same as in the text-file version, so
- * PayrollManager and every screen keep working without any change:
- * hasExistingData(), loadAll(), saveAll() and archiveEmployee().
- *
- * The class name is kept on purpose. PayrollManager.enablePersistence()
- * creates it by name, so renaming it would mean editing PayrollManager.
- *
- * The String that enablePersistence() passes in is no longer used. The
- * connection settings come from src/main/resources/db.properties or the
- * PAYCORE_DB_* environment variables; see DatabaseConfig.
- */
 public class FileStorageManager {
 
-    /**
-     * Password used only while an Employee is being rebuilt from a row.
-     * The real hash is set on the next line with setPasswordHash().
-     */
     private static final String REBUILD_PASSWORD = "TempPass@1";
 
     private final DatabaseConfig config;
 
-    /**
-     * Kept for compatibility with PayrollManager.enablePersistence(String).
-     * The directory path is ignored: the data now lives in PostgreSQL.
-     */
     public FileStorageManager(String directoryPath) {
         this(DatabaseConfig.load());
     }
@@ -64,11 +41,6 @@ public class FileStorageManager {
 
     // ---------------- Startup check ----------------
 
-    /**
-     * True when the database already holds data. This is the first call
-     * PayrollManager makes, so it is also where a missing server or a
-     * missing schema is reported to the user.
-     */
     public boolean hasExistingData() {
         try (Connection connection = DatabaseConnection.open(config)) {
             return countRows(connection) > 0;
@@ -96,10 +68,6 @@ public class FileStorageManager {
 
     // ---------------- Archive Removed Employee ----------------
 
-    /**
-     * Copies a removed employee and their history into the archive tables.
-     * PayrollManager calls this before it deletes the employee from memory.
-     */
     public void archiveEmployee(Employee employee, List<WorkRecord> empWorkRecords, List<Payroll> empPayrolls) {
         if (employee == null) {
             throw new IllegalArgumentException("Employee cannot be null");
@@ -155,7 +123,6 @@ public class FileStorageManager {
 
     // ---------------- Read the archive ----------------
 
-    /** The archived employees, most recent removal first, with their records. Read only. */
     public List<ArchivedEmployee> loadArchivedEmployees() {
         try (Connection connection = DatabaseConnection.open(config)) {
             return new ArchiveDao(connection).findAll();
@@ -166,11 +133,6 @@ public class FileStorageManager {
 
     // ---------------- Save All ----------------
 
-    /**
-     * Writes the whole in-memory model to the database in one transaction:
-     * delete the old rows, insert the current ones. If anything fails,
-     * nothing is changed, so the database is never half written.
-     */
     public void saveAll(PayrollManager manager) {
         if (manager == null) {
             throw new IllegalArgumentException("PayrollManager cannot be null");
@@ -269,11 +231,6 @@ public class FileStorageManager {
 
     // ---------------- Load All ----------------
 
-    /**
-     * Rebuilds the in-memory model from the database. The order matters:
-     * departments and positions before employees, employees before work
-     * records, work records before payrolls.
-     */
     public void loadAll(PayrollManager manager) {
         if (manager == null) {
             throw new IllegalArgumentException("PayrollManager cannot be null");
