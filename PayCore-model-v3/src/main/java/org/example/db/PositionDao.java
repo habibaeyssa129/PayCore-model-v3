@@ -8,10 +8,8 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Reads and writes the positions table. One row is one JobPosition. */
 public class PositionDao {
 
-    /** A single row of the positions table. */
     public record Row(int id, String title, double hourlyRate, double allowances) {
     }
 

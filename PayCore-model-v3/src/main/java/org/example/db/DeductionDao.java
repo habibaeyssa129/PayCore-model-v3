@@ -8,13 +8,8 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Reads and writes the deductions table. One row is one Deduction, linked
- * to its payroll by payroll_id.
- */
 public class DeductionDao {
 
-    /** A single row of the deductions table. */
     public record Row(int id, int payrollId, String type, double amount, String description) {
     }
 

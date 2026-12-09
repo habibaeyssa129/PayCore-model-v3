@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 
-/** Shared helpers every screen uses: page layout, form fields, tables, dialogs. */
 abstract class UiBase {
     protected MainApp app;
     protected PayrollManager manager;
@@ -26,7 +25,6 @@ abstract class UiBase {
     protected Label pageTitleLabel;
     protected StackPane pageHost;
 
-    /** The shell implements this so a screen can ask to move to another route. */
     abstract void navigate(String route);
 
 

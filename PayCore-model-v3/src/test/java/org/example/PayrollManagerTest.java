@@ -11,11 +11,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Tests for the payroll rules the project relies on.
- * No database is needed: PayrollManager only saves when a FileStorageManager
- * is attached, so these run on their own.
- */
 class PayrollManagerTest {
 
     private PayrollManager manager;

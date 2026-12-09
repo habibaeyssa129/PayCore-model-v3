@@ -8,16 +8,8 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Reads and writes the payrolls table. One row is one Payroll.
- *
- * The amounts are the values that were calculated when the payroll was
- * processed. They are stored and read back as they are; a reload never
- * recalculates them.
- */
 public class PayrollDao {
 
-    /** A single row of the payrolls table. */
     public record Row(int id, int employeeId, int workRecordId, int positionId, int month, int year,
                       double gross, double tax, double totalDeductions, double net, double bonus) {
     }

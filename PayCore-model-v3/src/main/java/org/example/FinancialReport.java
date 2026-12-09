@@ -91,10 +91,6 @@ public class FinancialReport implements ReportGenerator {
         return totalNetSalaries;
     }
 
-    /**
-     * Adds the payrolls kept for removed employees, so a report generated after
-     * an employee was removed still counts the salaries that were paid to them.
-     */
     public void addArchivedEmployees(List<ArchivedEmployee> archived) {
         if (archived == null) {
             return;

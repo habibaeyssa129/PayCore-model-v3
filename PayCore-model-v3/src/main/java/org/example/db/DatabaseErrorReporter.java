@@ -2,20 +2,6 @@ package org.example.db;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * Shows a database failure in a way a person can read.
- *
- * When the JavaFX application is starting, the message appears in a dialog
- * on screen. When the console entry point (org.example.Main) is running
- * there is no window and no JavaFX on the classpath, so the same text goes
- * to the terminal.
- *
- * Without this, a failed connection during start-up leaves no window at
- * all: JavaFX only prints the stack trace and exits.
- *
- * This class deliberately imports no JavaFX classes. It reaches the dialog
- * class by name, so the console path keeps working when JavaFX is absent.
- */
 public final class DatabaseErrorReporter {
 
     private static final String DIALOG_CLASS = "org.example.db.FxDatabaseErrorDialog";
@@ -24,7 +10,6 @@ public final class DatabaseErrorReporter {
     private DatabaseErrorReporter() {
     }
 
-    /** Reports the first start-up failure once; later calls are ignored. */
     public static void reportStartupFailure(String message) {
         if (message == null || message.isBlank()) {
             return;

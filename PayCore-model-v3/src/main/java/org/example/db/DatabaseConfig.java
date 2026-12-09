@@ -4,20 +4,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Properties;
 
-/**
- * Where the database connection settings come from.
- *
- * Nothing is hard-coded in the Java source. The values are read in this
- * order, and the later source wins:
- *
- *   1. built-in defaults (localhost:5432/payroll_db, user postgres)
- *   2. src/main/resources/db.properties
- *   3. the environment variables PAYCORE_DB_URL, PAYCORE_DB_USER and
- *      PAYCORE_DB_PASSWORD
- *
- * The defaults only exist so a standard local PostgreSQL install works
- * without editing anything. Change db.properties to match your server.
- */
 public final class DatabaseConfig {
 
     public static final String ENV_URL = "PAYCORE_DB_URL";
@@ -41,7 +27,6 @@ public final class DatabaseConfig {
         this.source = source;
     }
 
-    /** Reads db.properties and the environment variables. */
     public static DatabaseConfig load() {
         Properties properties = new Properties();
         String source = "built-in defaults";
@@ -67,7 +52,6 @@ public final class DatabaseConfig {
         return new DatabaseConfig(url, user, password, source);
     }
 
-    /** Builds settings in code, mainly for tests. */
     public static DatabaseConfig of(String url, String user, String password) {
         return new DatabaseConfig(url, user, password, "code");
     }
@@ -84,10 +68,6 @@ public final class DatabaseConfig {
         return password;
     }
 
-    /**
-     * A short summary for error dialogs. The password is never printed,
-     * only its length, so the message can be shown or pasted safely.
-     */
     public String describe() {
         return "  URL      : " + url + "\n"
                 + "  User     : " + user + "\n"

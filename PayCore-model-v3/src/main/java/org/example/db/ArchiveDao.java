@@ -10,16 +10,8 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Writes a removed employee and their history into the archive tables.
- *
- * The old data/archive_employees.txt line did the same thing: when a
- * manager removes an employee, the employee and their work records and
- * payrolls are copied here before the live rows are deleted.
- */
 public class ArchiveDao {
 
-    /** Everything that is kept about one removed employee. */
     public record EmployeeSnapshot(int employeeId, String username, String name, String role, int age,
                                    String departmentName, String positionName,
                                    List<WorkRecordDao.Row> workRecords,
@@ -35,26 +27,29 @@ public class ArchiveDao {
         this.connection = connection;
     }
 
-    /** Copies one removed employee into the archive. Returns the archive id. */
+    private long nextArchiveId() throws SQLException {
+        String sql = "SELECT COALESCE(MAX(id), 0) + 1 FROM archived_employees";
+        try (Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery(sql)) {
+            return result.next() ? result.getLong(1) : 1L;
+        }
+    }
+
     public long insert(EmployeeSnapshot snapshot) throws SQLException {
-        long archiveId;
+        long archiveId = nextArchiveId();
         String employeeSql = "INSERT INTO archived_employees "
-                + "(employee_id, username, name, role, age, department_name, position_name) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id";
+                + "(id, employee_id, username, name, role, age, department_name, position_name) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         try (PreparedStatement statement = connection.prepareStatement(employeeSql)) {
-            statement.setInt(1, snapshot.employeeId());
-            statement.setString(2, snapshot.username());
-            statement.setString(3, snapshot.name());
-            statement.setString(4, snapshot.role());
-            statement.setInt(5, snapshot.age());
-            statement.setString(6, snapshot.departmentName());
-            statement.setString(7, snapshot.positionName());
-            try (ResultSet keys = statement.executeQuery()) {
-                if (!keys.next()) {
-                    throw new SQLException("The archive insert did not return an id");
-                }
-                archiveId = keys.getLong(1);
-            }
+            statement.setLong(1, archiveId);
+            statement.setInt(2, snapshot.employeeId());
+            statement.setString(3, snapshot.username());
+            statement.setString(4, snapshot.name());
+            statement.setString(5, snapshot.role());
+            statement.setInt(6, snapshot.age());
+            statement.setString(7, snapshot.departmentName());
+            statement.setString(8, snapshot.positionName());
+            statement.executeUpdate();
         }
 
         String recordSql = "INSERT INTO archived_work_records "
@@ -94,7 +89,6 @@ public class ArchiveDao {
 
     // ---------------- Read the archive (used by the Archive screen) ----------------
 
-    /** Every archived employee, most recent removal first, with their records. */
     public List<ArchivedEmployee> findAll() throws SQLException {
         List<ArchivedEmployee> employees = new ArrayList<>();
         String sql = "SELECT id, employee_id, username, name, role, age, department_name, position_name, archived_at "
@@ -120,7 +114,6 @@ public class ArchiveDao {
         return employees;
     }
 
-    /** The work records kept for one archived employee. */
     public List<ArchivedEmployee.ArchivedWorkRecord> findWorkRecords(long archiveId) throws SQLException {
         List<ArchivedEmployee.ArchivedWorkRecord> records = new ArrayList<>();
         String sql = "SELECT record_id, month, year, hours_worked FROM archived_work_records "
@@ -140,7 +133,6 @@ public class ArchiveDao {
         return records;
     }
 
-    /** The payrolls kept for one archived employee. */
     public List<ArchivedEmployee.ArchivedPayroll> findPayrolls(long archiveId) throws SQLException {
         List<ArchivedEmployee.ArchivedPayroll> payrolls = new ArrayList<>();
         String sql = "SELECT payroll_id, month, year, gross, tax, total_deductions, net FROM archived_payrolls "

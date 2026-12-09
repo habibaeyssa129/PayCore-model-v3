@@ -60,6 +60,8 @@ If your PostgreSQL password is not `postgres`, set it before running anything: s
 - Maven 3.6 or newer, or the Maven that ships with IntelliJ IDEA.
 - PostgreSQL 14 or newer, running on the same machine. Installing it together with pgAdmin is fine.
 
+PostgreSQL is the only supported database. The application is written against it: the driver in `pom.xml` and the URL in `src/main/resources/db.properties`. MySQL and SQL Server are not supported, though `db/schema.sql` is plain SQL and easy to adapt.
+
 JavaFX is a normal Maven dependency (JavaFX 21.0.5, `javafx-controls` and `javafx-fxml`). No separate JavaFX SDK install and no `--module-path` configuration is needed. The PostgreSQL driver (`org.postgresql:postgresql`) is also a normal Maven dependency.
 ## Database setup (do this once)
 

@@ -8,10 +8,8 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Reads and writes the work_records table. One row is one WorkRecord. */
 public class WorkRecordDao {
 
-    /** A single row of the work_records table. */
     public record Row(int id, int employeeId, int month, int year, double hoursWorked) {
     }
 

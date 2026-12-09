@@ -8,15 +8,8 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Reads and writes the employees table. One row is one Employee.
- *
- * The password is stored as the SHA-256 hash the User class produces;
- * the plain password is never written to the database.
- */
 public class EmployeeDao {
 
-    /** A single row of the employees table. */
     public record Row(int id, String username, String passwordHash, String role, boolean active,
                       String name, int age, int departmentId, int positionId) {
     }

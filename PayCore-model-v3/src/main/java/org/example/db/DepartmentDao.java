@@ -8,10 +8,8 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Reads and writes the departments table. One row is one Department. */
 public class DepartmentDao {
 
-    /** A single row of the departments table. */
     public record Row(int id, String name) {
     }
 

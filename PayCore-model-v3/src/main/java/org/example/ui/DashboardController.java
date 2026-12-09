@@ -19,10 +19,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 
-/**
- * The shell of the application window: it owns the navigation bar, decides which
- * screen to show for each route, and hands the shared helpers to the screens.
- */
 public class DashboardController extends UiBase {
     @FXML private VBox navBox;
     @FXML private Label roleLabel, screenTitle, accountLabel, userBadge;

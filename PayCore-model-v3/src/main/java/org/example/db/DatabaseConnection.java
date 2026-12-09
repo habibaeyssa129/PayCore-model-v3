@@ -4,15 +4,8 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 
-/**
- * The one place that opens a JDBC connection.
- * Every failure is turned into a DatabaseUnavailableException with a
- * readable message, so the application never dies with a raw SQLException
- * on the console.
- */
 public final class DatabaseConnection {
 
-    /** How long to wait for the server before giving up, in seconds. */
     private static final int LOGIN_TIMEOUT_SECONDS = 5;
 
     private static final String DRIVER_CLASS = "org.postgresql.Driver";
@@ -21,12 +14,10 @@ public final class DatabaseConnection {
     private DatabaseConnection() {
     }
 
-    /** Opens a connection using db.properties / environment variables. */
     public static Connection open() {
         return open(DatabaseConfig.load());
     }
 
-    /** Opens a connection using the given settings. */
     public static Connection open(DatabaseConfig config) {
         DatabaseConfig settings = (config == null) ? DatabaseConfig.load() : config;
         loadDriver();

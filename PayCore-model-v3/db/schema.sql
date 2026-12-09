@@ -1,16 +1,15 @@
-SET client_min_messages = warning;
 
 BEGIN;
 
-DROP TABLE IF EXISTS deductions CASCADE;
-DROP TABLE IF EXISTS archived_payrolls CASCADE;
-DROP TABLE IF EXISTS archived_work_records CASCADE;
-DROP TABLE IF EXISTS archived_employees CASCADE;
-DROP TABLE IF EXISTS payrolls CASCADE;
-DROP TABLE IF EXISTS work_records CASCADE;
-DROP TABLE IF EXISTS employees CASCADE;
-DROP TABLE IF EXISTS positions CASCADE;
-DROP TABLE IF EXISTS departments CASCADE;
+DROP TABLE IF EXISTS deductions;
+DROP TABLE IF EXISTS archived_payrolls;
+DROP TABLE IF EXISTS archived_work_records;
+DROP TABLE IF EXISTS archived_employees;
+DROP TABLE IF EXISTS payrolls;
+DROP TABLE IF EXISTS work_records;
+DROP TABLE IF EXISTS employees;
+DROP TABLE IF EXISTS positions;
+DROP TABLE IF EXISTS departments;
 
 CREATE TABLE departments (
                              id   INTEGER      PRIMARY KEY,
@@ -83,8 +82,8 @@ CREATE TABLE deductions (
 );
 
 CREATE TABLE archived_employees (
-                                    id              BIGSERIAL    PRIMARY KEY,
-                                    archived_at     TIMESTAMP    NOT NULL DEFAULT now(),
+                                    id              BIGINT       PRIMARY KEY,
+                                    archived_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
                                     employee_id     INTEGER      NOT NULL,
                                     username        VARCHAR(50)  NOT NULL,
                                     name            VARCHAR(100) NOT NULL,
